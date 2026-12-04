@@ -9,7 +9,7 @@ namespace Arboriculteur
     public sealed class Plugin : BaseUnityPlugin
     {
         internal const string Guid = "fr.romaindurand.arboriculteur";
-        internal const string Version = "1.0.0";
+        internal const string Version = "1.0.1";
         private static Plugin instance;
         private Harmony harmony;
         private static GameObject templates;
@@ -159,6 +159,8 @@ namespace Arboriculteur
         private static CropTarget CreateTarget(PlantedCrop crop, Pickable wild, int slot, Vector3 offset)
         {
             var targetObject = new GameObject($"Pick {slot + 1}") { layer = LayerMask.NameToLayer("piece") };
+            // Valheim's roof checks must ignore the crop's interaction collider.
+            targetObject.tag = "leaky";
             targetObject.transform.SetParent(crop.transform, false);
             targetObject.transform.localPosition = offset;
             var target = targetObject.AddComponent<CropTarget>();
