@@ -11,7 +11,6 @@ namespace Arboriculteur
         private const string MaskKey = "arboriculteur.mask";
         private const string DueKey = "arboriculteur.due";
         private const string PauseKey = "arboriculteur.pause";
-        private const string RegrowthKey = "arboriculteur.regrowth";
         private const string PickRpc = "Arboriculteur_Pick";
         private const string UprootRpc = "Arboriculteur_Uproot";
 
@@ -111,28 +110,23 @@ namespace Arboriculteur
                 return string.Empty;
 
             ZDO zdo = view.GetZDO();
-            long paused = zdo.GetLong(PauseKey);
+            bool paused = zdo.GetLong(PauseKey) > 0;
             int mask = zdo.GetInt(MaskKey);
+            bool canHarvest = !paused && CropCycle.CanPick(mask, slot);
             string state;
-            if (paused > 0)
+            if (paused)
                 state = Plugin.Text("En dormance", "Dormant");
-            else if (CropCycle.CanPick(mask, slot))
-                state = Plugin.Text("Prêt à récolter", "Ready to harvest") + "\n[<color=yellow><b>$KEY_Use</b></color>] $inventory_pickup";
+            else if (canHarvest)
+                state = Plugin.Text("Prêt à récolter", "Ready to harvest");
             else if (mask == 0)
-            {
-                long now = ZNet.instance.GetTime().Ticks;
-                long due = zdo.GetLong(DueKey, now + Days(Spec.FirstDays));
-                long ticks = CropCycle.TimeLeft(due, now, paused);
-                string remaining = ticks >= Days(1)
-                    ? Math.Ceiling((double)ticks / Days(1)) + Plugin.Text(" j", " d")
-                    : Math.Max(1, Math.Ceiling(TimeSpan.FromTicks(ticks).TotalMinutes)) + " min";
-                state = (zdo.GetBool(RegrowthKey) ? Plugin.Text("Repousse dans ", "Regrowth in ") :
-                    Plugin.Text("Mûrit dans ", "Matures in ")) + remaining;
-            }
+                state = "$piece_plant_healthy";
             else
                 return string.Empty;
 
-            return Plugin.Localize(HarvestItem.m_itemData.m_shared.m_name + "\n" + state);
+            string text = $"{HarvestItem.m_itemData.m_shared.m_name} ( {state} )";
+            if (canHarvest)
+                text += "\n[<color=yellow><b>$KEY_Use</b></color>] $inventory_pickup";
+            return Plugin.Localize(text);
         }
 
         internal bool RequestPick(int slot, Humanoid user, bool hold)
@@ -168,10 +162,7 @@ namespace Arboriculteur
             Vector3 position = Targets[slot].transform.position;
             int remaining = CropCycle.Pick(mask, slot);
             if (remaining == 0 && !Spec.IsMushroom)
-            {
-                zdo.Set(RegrowthKey, true);
                 zdo.Set(DueKey, ZNet.instance.GetTime().Ticks + Days(Spec.RegrowDays));
-            }
             zdo.Set(MaskKey, remaining == 0 && Spec.IsMushroom ? CropCycle.Finished : remaining);
 
             GameObject drop = Instantiate(HarvestItem.gameObject, position + Vector3.up * 0.22f, Quaternion.identity);
