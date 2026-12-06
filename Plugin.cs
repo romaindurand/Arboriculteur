@@ -9,7 +9,7 @@ namespace Arboriculteur
     public sealed class Plugin : BaseUnityPlugin
     {
         internal const string Guid = "fr.romaindurand.arboriculteur";
-        internal const string Version = "1.0.2";
+        internal const string Version = "1.0.3";
         private static Plugin instance;
         private Harmony harmony;
         private static GameObject templates;

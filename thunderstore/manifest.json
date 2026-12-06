@@ -1,6 +1,6 @@
 {
   "name": "Arboriculteur",
-  "version_number": "1.0.2",
+  "version_number": "1.0.3",
   "website_url": "https://github.com/romaindurand/Arboriculteur",
   "description": "Grow ten wild foods after defeating their biome bosses. Tend berry bushes, herbs and ferns, or grow independently pickable mushrooms under stone shelter.",
   "dependencies": ["denikson-BepInExPack_Valheim-5.4.2360"]
