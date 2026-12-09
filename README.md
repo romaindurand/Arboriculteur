@@ -31,6 +31,20 @@ Install BepInExPack for Valheim and import the ZIP as a local mod in your mod ma
 
 Built against Valheim 1.0.32 and BepInExPack 5.4.2360.
 
+## Changelog
+
+### 1.0.2 (2026-12-06)
+
+- Crop hover text shows the growth, harvest, or dormancy status beside the crop name, in Valheim's usual style. The status replaces the maturity and regrowth countdowns.
+
+### 1.0.1 (2026-12-04)
+
+- Fixed a roof check that could mistake a crop for shelter and pause growth for plants that need open sky.
+
+### 1.0.0 (2026-12-01)
+
+- Added ten plantable wild ingredients to the Cultivator, with crop unlocks tied to boss victories. Mushrooms grow in caves or stone shelters, and berries and other plants regrow after harvest.
+
 ## Local build
 
 Set `VALHEIM_DIR` to the Valheim installation and `BEPINEX_DIR` to the active profile's BepInEx folder. Run `make` to build and install into that profile, `make build` for the Release DLL, or `make package` for the tested local ZIP.
