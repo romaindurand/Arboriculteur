@@ -33,6 +33,11 @@ Built against Valheim 1.0.32 and BepInExPack 5.4.2360.
 
 ## Changelog
 
+### 1.0.5 (2026-12-13)
+
+- Player weapons and monster attacks can destroy planted crops. Any ripe produce left on the plant drops where it breaks.
+- Seedlings gradually grow to full size, a little faster as they approach maturity. Dormant plants pause at their current size, and mature bushes stay full-sized while their berries regrow.
+
 ### 1.0.2 (2026-12-06)
 
 - Crop hover text shows the growth, harvest, or dormancy status beside the crop name, in Valheim's usual style. The status replaces the maturity and regrowth countdowns.

@@ -11,6 +11,7 @@ namespace Arboriculteur
         private const string MaskKey = "arboriculteur.mask";
         private const string DueKey = "arboriculteur.due";
         private const string PauseKey = "arboriculteur.pause";
+        private const string RegrowingKey = "arboriculteur.regrowing";
         private const string PickRpc = "Arboriculteur_Pick";
         private const string UprootRpc = "Arboriculteur_Uproot";
 
@@ -23,16 +24,22 @@ namespace Arboriculteur
 
         internal CropSpec Spec => Catalog.Crops[CropIndex];
 
-        private void Start()
+        private void Awake()
         {
             view = GetComponent<ZNetView>();
+            GetComponent<Destructible>().m_onDestroyed += OnDestroyedByDamage;
+        }
+
+        private void Start()
+        {
             if (!view || !view.IsValid())
                 return;
 
             view.Register<int>(PickRpc, OnPick);
             view.Register(UprootRpc, OnUproot);
             ActiveCrops.Add(this);
-            ShowMask(view.GetZDO().GetInt(MaskKey));
+            if (ZNet.instance && EnvMan.instance)
+                RefreshAppearance(view.GetZDO(), ZNet.instance.GetTime().Ticks);
             InvokeRepeating(nameof(Tick), UnityEngine.Random.Range(0.1f, 0.9f), 1f);
         }
 
@@ -44,10 +51,11 @@ namespace Arboriculteur
                 return;
 
             ZDO zdo = view.GetZDO();
+            long now = ZNet.instance.GetTime().Ticks;
             if (view.IsOwner())
-                UpdateGrowth(zdo, ZNet.instance.GetTime().Ticks);
+                UpdateGrowth(zdo, now);
             if (view.IsValid())
-                ShowMask(zdo.GetInt(MaskKey));
+                RefreshAppearance(zdo, now);
         }
 
         private void UpdateGrowth(ZDO zdo, long now)
@@ -88,18 +96,27 @@ namespace Arboriculteur
             }
         }
 
-        private void ShowMask(int mask)
+        private void RefreshAppearance(ZDO zdo, long now)
         {
-            if (mask == displayedMask)
+            int mask = zdo.GetInt(MaskKey);
+            if (mask != displayedMask)
+            {
+                displayedMask = mask;
+                for (int slot = 0; slot < Targets.Length; slot++)
+                {
+                    bool ready = CropCycle.CanPick(mask, slot);
+                    Targets[slot].gameObject.SetActive(ready || slot == 0 && mask == 0);
+                    Targets[slot].SetMature(ready);
+                }
+            }
+
+            if (mask != 0)
                 return;
 
-            displayedMask = mask;
-            for (int slot = 0; slot < Targets.Length; slot++)
-            {
-                bool ready = CropCycle.CanPick(mask, slot);
-                Targets[slot].gameObject.SetActive(ready || slot == 0 && mask == 0);
-                Targets[slot].SetMature(ready, Spec.IsBush);
-            }
+            bool regrowing = zdo.GetBool(RegrowingKey);
+            float scale = Spec.IsBush && regrowing ? 1f : CropCycle.GrowthScale(
+                zdo.GetLong(DueKey), Days(regrowing ? Spec.RegrowDays : Spec.FirstDays), now, zdo.GetLong(PauseKey));
+            Targets[0].Visual.localScale = Vector3.one * scale;
         }
 
         private static long Days(int days) => TimeSpan.FromSeconds(EnvMan.instance.m_dayLengthSec * days).Ticks;
@@ -159,19 +176,43 @@ namespace Arboriculteur
             if (!CropCycle.CanPick(mask, slot) || CropPlacement.SiteProblem(Spec, transform.position) != null)
                 return;
 
-            Vector3 position = Targets[slot].transform.position;
             int remaining = CropCycle.Pick(mask, slot);
+            long now = ZNet.instance.GetTime().Ticks;
             if (remaining == 0 && !Spec.IsMushroom)
-                zdo.Set(DueKey, ZNet.instance.GetTime().Ticks + Days(Spec.RegrowDays));
+            {
+                zdo.Set(DueKey, now + Days(Spec.RegrowDays));
+                zdo.Set(RegrowingKey, true);
+            }
             zdo.Set(MaskKey, remaining == 0 && Spec.IsMushroom ? CropCycle.Finished : remaining);
 
-            GameObject drop = Instantiate(HarvestItem.gameObject, position + Vector3.up * 0.22f, Quaternion.identity);
-            drop.GetComponent<ItemDrop>().m_itemData.m_stack = Spec.Yield;
-            HarvestEffect?.Create(position, Quaternion.identity);
+            DropHarvest(slot);
             if (remaining == 0 && Spec.IsMushroom)
                 view.Destroy();
             else
-                ShowMask(remaining);
+                RefreshAppearance(zdo, now);
+        }
+
+        private void OnDestroyedByDamage()
+        {
+            if (!view.IsValid() || !view.IsOwner())
+                return;
+
+            ZDO zdo = view.GetZDO();
+            int mask = zdo.GetInt(MaskKey);
+            zdo.Set(MaskKey, CropCycle.Finished);
+            for (int slot = 0; slot < Targets.Length; slot++)
+            {
+                if (CropCycle.CanPick(mask, slot))
+                    DropHarvest(slot);
+            }
+        }
+
+        private void DropHarvest(int slot)
+        {
+            Vector3 position = Targets[slot].transform.position;
+            GameObject drop = Instantiate(HarvestItem.gameObject, position + Vector3.up * 0.22f, Quaternion.identity);
+            drop.GetComponent<ItemDrop>().m_itemData.m_stack = Spec.Yield;
+            HarvestEffect?.Create(position, Quaternion.identity);
         }
 
         private void OnUproot(long sender)
@@ -190,9 +231,10 @@ namespace Arboriculteur
         public Transform Visual;
         public GameObject Fruit;
 
-        internal void SetMature(bool mature, bool bush)
+        internal void SetMature(bool mature)
         {
-            Visual.localScale = Vector3.one * (mature || bush ? 1f : 0.65f);
+            if (mature)
+                Visual.localScale = Vector3.one;
             if (Fruit)
                 Fruit.SetActive(mature);
         }

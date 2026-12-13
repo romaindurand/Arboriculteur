@@ -9,7 +9,7 @@ namespace Arboriculteur
     public sealed class Plugin : BaseUnityPlugin
     {
         internal const string Guid = "fr.romaindurand.arboriculteur";
-        internal const string Version = "1.0.4";
+        internal const string Version = "1.0.5";
         private static Plugin instance;
         private Harmony harmony;
         private static GameObject templates;
@@ -117,6 +117,7 @@ namespace Arboriculteur
             prefab.transform.SetParent(templates.transform, false);
             var view = prefab.AddComponent<ZNetView>();
             view.m_persistent = true;
+            prefab.AddComponent<Destructible>();
 
             var piece = prefab.AddComponent<Piece>();
             piece.m_name = item.m_itemData.m_shared.m_name;
@@ -173,6 +174,9 @@ namespace Arboriculteur
             target.Visual = visual.transform;
             if (crop.Spec.IsBush && clonedPickable.m_hideWhenPicked != visual)
                 target.Fruit = clonedPickable.m_hideWhenPicked;
+            target.Visual.localScale = Vector3.one * CropCycle.SeedlingScale;
+            if (target.Fruit)
+                target.Fruit.SetActive(false);
 
             foreach (var behaviour in visual.GetComponentsInChildren<MonoBehaviour>(true))
                 DestroyImmediate(behaviour);
