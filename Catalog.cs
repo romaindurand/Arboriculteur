@@ -36,6 +36,7 @@ namespace Arboriculteur
         internal int RegrowDays { get; }
         internal bool IsMushroom => Habitat == Habitat.StoneShelter;
         internal bool IsBush => Source.EndsWith("Bush", System.StringComparison.Ordinal);
+        internal bool IsUnlocked => ZoneSystem.instance && ZoneSystem.instance.GetGlobalKey(Key);
     }
 
     internal static class Catalog

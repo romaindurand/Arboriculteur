@@ -1,6 +1,6 @@
 # Arboriculteur
 
-Grow ten wild cooking ingredients with Valheim's Cultivator. Each crop unlocks when its first biome's boss is defeated in your world. Earlier victories in an existing world count.
+Grow ten wild cooking ingredients with Valheim's Cultivator. Crop recipes stay hidden until the boss of their first biome has been defeated in your world. Earlier victories in an existing world count.
 
 ## Plant and harvest
 
@@ -32,6 +32,10 @@ Install BepInExPack for Valheim and import the ZIP as a local mod in your mod ma
 Built against Valheim 1.0.32 and BepInExPack 5.4.2360.
 
 ## Changelog
+
+### 1.0.6 (2026-12-20)
+
+- The Cultivator shows crop recipes only after the required boss has been defeated in the current world.
 
 ### 1.0.5 (2026-12-13)
 

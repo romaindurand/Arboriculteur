@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Reflection;
 using BepInEx;
 using HarmonyLib;
 using UnityEngine;
@@ -9,13 +11,19 @@ namespace Arboriculteur
     public sealed class Plugin : BaseUnityPlugin
     {
         internal const string Guid = "fr.romaindurand.arboriculteur";
-        internal const string Version = "1.0.5";
+        internal const string Version = "1.0.6";
+        private static readonly Action<Player> UpdateKnownRecipes = AccessTools.MethodDelegate<Action<Player>>(
+            AccessTools.Method(typeof(Player), "UpdateKnownRecipesList"));
+        private static readonly Action<Player> UpdateAvailablePieces = AccessTools.MethodDelegate<Action<Player>>(
+            AccessTools.Method(typeof(Player), "UpdateAvailablePiecesList"));
+        private static readonly GameObject[] CropPrefabs = new GameObject[Catalog.Crops.Length];
         private static Plugin instance;
         private Harmony harmony;
         private static GameObject templates;
         private static ZNetScene cropScene;
         private static PieceTable cultivator;
         private static bool nativeRemoval;
+        private static bool cultivatorNeedsRefresh;
 
         private void Awake()
         {
@@ -29,6 +37,12 @@ namespace Arboriculteur
         {
             RestoreCultivator();
             harmony?.UnpatchSelf();
+        }
+
+        private void Update()
+        {
+            if (cultivatorNeedsRefresh)
+                RefreshCultivator();
         }
 
         internal static bool IsCultivator(PieceTable table) => cultivator && table == cultivator;
@@ -78,11 +92,65 @@ namespace Arboriculteur
                     GameObject prefab = MakePrefab(index, wild, item, sowingEffect);
                     ___m_namedPrefabs.Add(prefab.name.GetStableHashCode(), prefab);
                     __instance.m_prefabs.Add(prefab);
-                    cultivator.m_pieces.Add(prefab);
+                    CropPrefabs[index] = prefab;
                     registered++;
                 }
+                RefreshCultivator();
                 instance.Logger.LogInfo($"Registered {registered}/{Catalog.Crops.Length} Arboriculteur crops.");
             }
+        }
+
+        [HarmonyPatch]
+        private static class RefreshOnWorldKeysChanged
+        {
+            private static IEnumerable<MethodBase> TargetMethods()
+            {
+                yield return AccessTools.Method(typeof(ZoneSystem), "GlobalKeyAdd");
+                yield return AccessTools.Method(typeof(ZoneSystem), "GlobalKeyRemove");
+                yield return AccessTools.Method(typeof(ZoneSystem), "ClearGlobalKeys");
+            }
+
+            // The client replaces its keys in a batch. Read them after the batch completes.
+            private static void Postfix() => cultivatorNeedsRefresh = true;
+        }
+
+        private static void RefreshCultivator()
+        {
+            cultivatorNeedsRefresh = false;
+            if (!cultivator)
+                return;
+
+            bool recipesChanged = false;
+            for (int index = 0; index < CropPrefabs.Length; index++)
+            {
+                GameObject prefab = CropPrefabs[index];
+                if (!prefab)
+                    continue;
+
+                if (!Catalog.Crops[index].IsUnlocked)
+                    recipesChanged |= cultivator.m_pieces.Remove(prefab);
+                else if (!cultivator.m_pieces.Contains(prefab))
+                {
+                    cultivator.m_pieces.Add(prefab);
+                    recipesChanged = true;
+                }
+            }
+
+            Player player = Player.m_localPlayer;
+            if (!recipesChanged || !player)
+                return;
+
+            bool usingCultivator = IsCultivator(player.GetBuildTool());
+            Piece selected = usingCultivator ? player.GetSelectedPiece() : null;
+            UpdateKnownRecipes(player);
+            if (!usingCultivator)
+                return;
+
+            UpdateAvailablePieces(player);
+            if (selected && selected != player.GetSelectedPiece() &&
+                cultivator.GetPieceIndex(selected, out Vector2Int selection, out Piece.PieceCategory category) &&
+                category == cultivator.GetSelectedCategory())
+                player.SetSelectedPiece(selection);
         }
 
         [HarmonyPatch(typeof(ZNetScene), "OnDestroy")]
@@ -105,6 +173,8 @@ namespace Arboriculteur
             if (templates)
                 Destroy(templates);
 
+            Array.Clear(CropPrefabs, 0, CropPrefabs.Length);
+            cultivatorNeedsRefresh = false;
             cropScene = null;
             cultivator = null;
             templates = null;

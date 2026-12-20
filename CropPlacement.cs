@@ -127,22 +127,9 @@ namespace Arboriculteur
             return BossProblem(spec) ?? SiteProblem(spec, position) ?? SpacingProblem(spec, position);
         }
 
-        private static string BossProblem(CropSpec spec) => ZoneSystem.instance && ZoneSystem.instance.GetGlobalKey(spec.Key)
+        private static string BossProblem(CropSpec spec) => spec.IsUnlocked
             ? null
             : Plugin.Text($"Boss à vaincre dans ce monde : {spec.Boss}.", $"Defeat {spec.Boss} in this world.");
-
-        [HarmonyPatch(typeof(Hud), "SetupPieceInfo")]
-        private static class ShowBossInCultivator
-        {
-            private static void Postfix(Hud __instance, Piece piece)
-            {
-                if (!piece || !piece.TryGetComponent(out PlantedCrop crop))
-                    return;
-                string problem = BossProblem(crop.Spec);
-                if (problem != null)
-                    __instance.m_pieceDescription.text += "\n" + problem;
-            }
-        }
 
         [HarmonyPatch(typeof(Player), "UpdatePlacementGhost")]
         private static class ValidatePreview
